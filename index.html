@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Symbiotic Protocol Story - Enhanced 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            font-family: 'Inter', sans-serif;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            z-index: 100;
+            max-width: 300px;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc66 100%);
+            border: none;
+            color: #0a0a0a;
+            padding: 12px 24px;
+            margin: 0 10px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-family: 'Space Grotesk', sans-serif;
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 255, 136, 0.4);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        #story-text {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 10px;
+            border-left: 4px solid #00ff88;
+            font-family: 'Inter', sans-serif;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 255, 136, 0.1);
+        }
+        
+        #chapter-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #00ff88;
+            margin-bottom: 12px;
+            font-family: 'Space Grotesk', sans-serif;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+        
+        #cursor-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #00ff88;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-family: 'Space Grotesk', sans-serif;
+            backdrop-filter: blur(10px);
+        }
+
+        #progress {
+            font-size: 14px;
+            color: #00ff88;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div id="chapter-title">Welcome to Symbiotic</div>
+        <div id="progress"></div>
+        <div id="story-text">Click "Start Story" to begin the journey through the Symbiotic Protocol. Use spacebar to start/next, 'M' to mute/unmute.</div>
+    </div>
+    
+    <div id="cursor-info">
+        Mouse: Look around<br>
+        Scroll: Zoom in/out<br>
+        Space: Next chapter<br>
+        M: Mute/Unmute
+    </div>
+    
+    <div id="controls">
+        <button id="startBtn">Start Story</button>
+        <button id="nextBtn" disabled>Next Chapter</button>
+        <button id="muteBtn">🔊 Mute</button>
+    </div>
+
+    <audio id="bgMusic" src="https://soundimage.org/wp-content/uploads/2018/06/Dystopian-Atmospheric.mp3" autoplay loop></audio>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearColor(0x0a0a0a);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Mouse controls
+        let mouseX = 0, mouseY = 0;
+        let targetRotationX = 0, targetRotationY = 0;
+        let rotationX = 0, rotationY = 0;
+        let zoom = 8;
+        
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX - window.innerWidth / 2) / (window.innerWidth / 2);
+            mouseY = (event.clientY - window.innerHeight / 2) / (window.innerHeight / 2);
+            
+            targetRotationY = mouseX * 0.5;
+            targetRotationX = -mouseY * 0.3;
+        });
+        
+        document.addEventListener('wheel', (event) => {
+            zoom += event.deltaY * 0.01;
+            zoom = Math.max(4, Math.min(15, zoom));
+        });
+
+        // Enhanced lighting setup
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.4);
+        scene.add(ambientLight);
+        
+        const directionalLight = new THREE.DirectionalLight(0x00ff88, 1);
+        directionalLight.position.set(5, 5, 5);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        scene.add(directionalLight);
+
+        // Point lights for dramatic effect
+        const pointLight1 = new THREE.PointLight(0x00ff88, 1, 100);
+        pointLight1.position.set(10, 10, 10);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0x0066ff, 0.5, 100);
+        pointLight2.position.set(-10, -10, 10);
+        scene.add(pointLight2);
+
+        // Create 3D thick logo using sym.png
+        const logoGroup = new THREE.Group();
+
+        // Load the sym.png texture
+        const textureLoader = new THREE.TextureLoader();
+        const logoTexture = textureLoader.load('sym.png');
+        
+        // Create thick 3D logo with extruded depth
+        function create3DSymLogo() {
+            const group = new THREE.Group();
+            
+            // Front face with logo texture
+            const frontGeometry = new THREE.PlaneGeometry(3, 3);
+            const frontMaterial = new THREE.MeshPhongMaterial({
+                map: logoTexture,
+                transparent: true,
+                alphaTest: 0.1,
+                emissive: 0x00ff88,
+                emissiveIntensity: 0.4,
+                shininess: 200
+            });
+            const frontFace = new THREE.Mesh(frontGeometry, frontMaterial);
+            frontFace.position.z = 0.3;
+            frontFace.castShadow = true;
+            group.add(frontFace);
+
+            // Back face
+            const backGeometry = new THREE.PlaneGeometry(3, 3);
+            const backMaterial = new THREE.MeshPhongMaterial({
+                map: logoTexture,
+                transparent: true,
+                alphaTest: 0.1,
+                emissive: 0x00ff88,
+                emissiveIntensity: 0.2,
+                shininess: 200
+            });
+            const backFace = new THREE.Mesh(backGeometry, backMaterial);
+            backFace.position.z = -0.3;
+            backFace.rotation.y = Math.PI;
+            backFace.castShadow = true;
+            group.add(backFace);
+
+            // Create edge geometry for thickness
+            const edgeGeometry = new THREE.CylinderGeometry(1.8, 1.8, 0.6, 32);
+            const edgeMaterial = new THREE.MeshPhongMaterial({
+                color: 0x00ff88,
+                transparent: true,
+                opacity: 0.8,
+                emissive: 0x003322,
+                emissiveIntensity: 0.6,
+                shininess: 300
+            });
+            const edge = new THREE.Mesh(edgeGeometry, edgeMaterial);
+            edge.rotation.x = Math.PI / 2;
+            edge.castShadow = true;
+            edge.receiveShadow = true;
+            group.add(edge);
+
+            // Add inner glow ring
+            const glowGeometry = new THREE.TorusGeometry(2.2, 0.1, 16, 100);
+            const glowMaterial = new THREE.MeshBasicMaterial({
+                color: 0x00ff88,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+            const glowRing = new THREE.Mesh(glowGeometry, glowMaterial);
+            group.add(glowRing);
+
+            return group;
+        }
+
+        const logo3D = create3DSymLogo();
+        logoGroup.add(logo3D);
+        scene.add(logoGroup);
+
+        // Create energy sphere effects instead of rings
+        const energySpheres = [];
+        for (let i = 0; i < 8; i++) {
+            const radius = 0.5 + i * 0.8;
+            const sphereGeometry = new THREE.SphereGeometry(radius, 16, 16);
+            const sphereMaterial = new THREE.MeshBasicMaterial({
+                color: 0x00ff88,
+                transparent: true,
+                opacity: 0.05 + (i * 0.01),
+                blending: THREE.AdditiveBlending,
+                wireframe: true
+            });
+            
+            const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+            sphere.visible = false;
+            scene.add(sphere);
+            energySpheres.push(sphere);
+        }
+
+        // Create floating energy orbs
+        const energyOrbs = [];
+        for (let i = 0; i < 20; i++) {
+            const orbGeometry = new THREE.SphereGeometry(0.05, 8, 8);
+            const orbMaterial = new THREE.MeshBasicMaterial({
+                color: 0x00ff88,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+            const orb = new THREE.Mesh(orbGeometry, orbMaterial);
+            
+            // Random starting positions around the logo
+            const angle = (i / 20) * Math.PI * 2;
+            const distance = 4 + Math.random() * 2;
+            orb.position.x = Math.cos(angle) * distance;
+            orb.position.y = (Math.random() - 0.5) * 4;
+            orb.position.z = Math.sin(angle) * distance;
+            
+            orb.userData = {
+                originalAngle: angle,
+                originalDistance: distance,
+                floatSpeed: 0.5 + Math.random() * 0.5,
+                rotationSpeed: 0.01 + Math.random() * 0.02
+            };
+            
+            scene.add(orb);
+            energyOrbs.push(orb);
+        }
+
+        // Particle system for enhanced effects
+        const particleGeometry = new THREE.BufferGeometry();
+        const particleCount = 200;
+        const positions = new Float32Array(particleCount * 3);
+        const velocities = new Float32Array(particleCount * 3);
+        
+        for (let i = 0; i < particleCount * 3; i += 3) {
+            positions[i] = (Math.random() - 0.5) * 20;
+            positions[i + 1] = (Math.random() - 0.5) * 20;
+            positions[i + 2] = (Math.random() - 0.5) * 20;
+            
+            velocities[i] = (Math.random() - 0.5) * 0.02;
+            velocities[i + 1] = (Math.random() - 0.5) * 0.02;
+            velocities[i + 2] = (Math.random() - 0.5) * 0.02;
+        }
+        
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        
+        const particleMaterial = new THREE.PointsMaterial({
+            color: 0x00ff88,
+            size: 0.1,
+            transparent: true,
+            opacity: 0.6,
+            blending: THREE.AdditiveBlending
+        });
+        
+        const particles = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(particles);
+
+        camera.position.z = 8;
+
+        // Enhanced story chapters with new animation system
+        const chapters = [
+            {
+                title: "The Problem",
+                text: "In the world of blockchain, new networks struggle with a fundamental challenge: security. Each network must bootstrap its own validators and security infrastructure from scratch, making it expensive and risky for new protocols to launch.",
+                animation: () => {
+                    // Dim logo and slow down orbs to show stagnation
+                    animateLogoProperties({ 
+                        opacity: 0.4, 
+                        emissiveIntensity: 0.2, 
+                        scale: 0.8,
+                        orbSpeed: 0.3,
+                        energy: 0.3
+                    });
+                }
+            },
+            {
+                title: "The Vision",
+                text: "Symbiotic emerges as a revolutionary solution - a shared security protocol that allows multiple networks to benefit from collective security resources. Think of it as a security cooperative for blockchain networks.",
+                animation: () => {
+                    // Brighten logo and increase orb activity
+                    animateLogoProperties({ 
+                        opacity: 0.9, 
+                        emissiveIntensity: 0.6, 
+                        scale: 1.0,
+                        orbSpeed: 1.0,
+                        energy: 0.7
+                    });
+                }
+            },
+            {
+                title: "Restaking Revolution",
+                text: "Through restaking, validators can secure multiple networks simultaneously using the same staked assets. This creates a powerful network effect where security becomes shared and amplified across the ecosystem.",
+                animation: () => {
+                    // High energy state with rapid orb movement
+                    animateLogoProperties({ 
+                        opacity: 1.0, 
+                        emissiveIntensity: 0.8, 
+                        scale: 1.1,
+                        orbSpeed: 1.5,
+                        energy: 0.9
+                    });
+                }
+            },
+            {
+                title: "Customizable Security",
+                text: "Unlike rigid systems, Symbiotic provides fully customizable punishment and reward mechanisms. Each network maintains sovereignty while benefiting from shared security infrastructure.",
+                animation: () => {
+                    // Dynamic pulsing with varied orb patterns
+                    animateLogoProperties({ 
+                        opacity: 1.0, 
+                        emissiveIntensity: 0.9, 
+                        scale: 1.15,
+                        orbSpeed: 1.3,
+                        energy: 0.85
+                    });
+                }
+            },
+            {
+                title: "Permissionless Growth",
+                text: "Being neutral and permissionless, Symbiotic enables any network to join and customize their security implementation. This creates an ever-growing ecosystem of interconnected, secure blockchain networks.",
+                animation: () => {
+                    // Maximum connectivity with fast-moving orbs
+                    animateLogoProperties({ 
+                        opacity: 1.0, 
+                        emissiveIntensity: 1.0, 
+                        scale: 1.2,
+                        orbSpeed: 1.8,
+                        energy: 1.0
+                    });
+                }
+            },
+            {
+                title: "The Future",
+                text: "With Symbiotic, we move toward a future where blockchain networks don't compete for security resources but share them, creating a more resilient, efficient, and innovative decentralized ecosystem for everyone.",
+                animation: () => {
+                    // Explosive finale with maximum energy
+                    animateLogoProperties({ 
+                        opacity: 1.0, 
+                        emissiveIntensity: 1.2, 
+                        scale: 1.3,
+                        orbSpeed: 2.0,
+                        energy: 1.2
+                    });
+                }
+            }
+        ];
+
+        // Animation helper function with new properties
+        function animateLogoProperties(target) {
+            logoAnimationTarget = { ...logoAnimationTarget, ...target };
+        }
+
+        let logoAnimationTarget = { 
+            opacity: 1.0, 
+            emissiveIntensity: 0.4, 
+            scale: 1.0, 
+            orbSpeed: 1.0, 
+            energy: 0.5 
+        };
+        let currentChapter = -1;
+        let isPlaying = false;
+        let isMuted = false;
+        let isSpeaking = false;
+
+        // Enhanced voice synthesis
+        function speak(text) {
+            if (isMuted || !('speechSynthesis' in window)) return;
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.85;
+            utterance.pitch = 0.8;
+            utterance.volume = 0.9;
+            
+            const voices = speechSynthesis.getVoices();
+            const maleVoice = voices.find(voice => {
+                const name = voice.name.toLowerCase();
+                const lang = voice.lang.toLowerCase();
+                return lang.includes('en') && (
+                    name.includes('male') ||
+                    name.includes('david') ||
+                    name.includes('mark') ||
+                    name.includes('daniel') ||
+                    name.includes('ryan') ||
+                    name.includes('google uk english male') ||
+                    name.includes('microsoft david') ||
+                    name.includes('alex')
+                );
+            });
+            
+            if (maleVoice) {
+                utterance.voice = maleVoice;
+            }
+
+            utterance.onstart = () => {
+                isSpeaking = true;
+                energySpheres.forEach(sphere => sphere.visible = true);
+            };
+            utterance.onend = () => {
+                isSpeaking = false;
+                energySpheres.forEach(sphere => sphere.visible = false);
+            };
+            
+            speechSynthesis.speak(utterance);
+        }
+
+        // UI Elements
+        const startBtn = document.getElementById('startBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const chapterTitle = document.getElementById('chapter-title');
+        const storyText = document.getElementById('story-text');
+        const progress = document.getElementById('progress');
+        const bgMusic = document.getElementById('bgMusic');
+        bgMusic.volume = 0.3; // Set a lower volume for background music
+
+        startBtn.addEventListener('click', () => {
+            startStory();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            nextChapter();
+        });
+
+        muteBtn.addEventListener('click', () => {
+            isMuted = !isMuted;
+            muteBtn.textContent = isMuted ? '🔇 Unmute' : '🔊 Mute';
+            bgMusic.muted = isMuted;
+            if (isMuted) {
+                speechSynthesis.cancel();
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (event) => {
+            if (event.key === ' ') {
+                event.preventDefault();
+                if (currentChapter === -1 && !startBtn.disabled) {
+                    startStory();
+                } else if (!nextBtn.disabled) {
+                    nextChapter();
+                }
+            } else if (event.key.toLowerCase() === 'm') {
+                muteBtn.click();
+            }
+        });
+
+        function startStory() {
+            isPlaying = true;
+            currentChapter = -1;
+            startBtn.disabled = true;
+            nextBtn.disabled = false;
+            nextChapter();
+        }
+
+        function nextChapter() {
+            currentChapter++;
+            if (currentChapter >= chapters.length) {
+                chapterTitle.textContent = "Story Complete";
+                progress.textContent = '';
+                storyText.textContent = "Thank you for exploring the Symbiotic Protocol! The future of shared blockchain security awaits.";
+                nextBtn.disabled = true;
+                startBtn.disabled = false;
+                startBtn.textContent = "Restart Story";
+                speak("Thank you for exploring the Symbiotic Protocol! The future of shared blockchain security awaits.");
+                return;
+            }
+
+            const chapter = chapters[currentChapter];
+            chapterTitle.textContent = chapter.title;
+            storyText.textContent = chapter.text;
+            progress.textContent = `Chapter ${currentChapter + 1} of ${chapters.length}`;
+            
+            chapter.animation();
+            speak(chapter.text);
+        }
+
+        // Completely new animation system with DNA helix-like effects
+        let time = 0;
+        let pulsePhase = 0;
+        let energyLevel = 0.5;
+        let helixRotation = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.016;
+
+            // Smooth camera movement
+            rotationY += (targetRotationY - rotationY) * 0.05;
+            rotationX += (targetRotationX - rotationX) * 0.05;
+            
+            camera.position.x = Math.sin(rotationY) * zoom;
+            camera.position.y = rotationX * 3;
+            camera.position.z = Math.cos(rotationY) * zoom;
+            camera.lookAt(0, 0, 0);
+
+            // Sophisticated logo animations with quantum field effect
+            const quantumFloat = Math.sin(time * 1.2) * 0.3 + Math.cos(time * 0.8) * 0.1;
+            logoGroup.position.y = quantumFloat;
+
+            // Advanced energy system
+            if (isSpeaking) {
+                // Smoother, heartbeat-like pulse when speaking
+                pulsePhase = Math.pow(Math.sin(time * 2), 2) * 0.8 + 0.2;
+                energyLevel = Math.min(energyLevel + 0.03, logoAnimationTarget.energy || 1.0);
+            } else {
+                // Gentler, slower pulse when idle
+                pulsePhase = Math.pow(Math.sin(time * 0.5), 2) * 0.4 + 0.1;
+                energyLevel = Math.max(energyLevel - 0.02, logoAnimationTarget.energy * 0.5 || 0.3);
+            }
+
+            // Apply sophisticated pulsating effects to logo
+            const dynamicScale = logoAnimationTarget.scale * (1 + pulsePhase * 0.3 * energyLevel);
+            logoGroup.scale.setScalar(dynamicScale);
+
+            // Complex rotation with multiple axes
+            logoGroup.rotation.y += 0.008;
+            logoGroup.rotation.x = Math.sin(time * 0.4) * 0.05;
+            logoGroup.rotation.z = Math.cos(time * 0.3) * 0.03;
+
+            // Update logo materials with quantum effects
+             logoGroup.traverse((child) => {
+                if (child.material) {
+                    // Smooth property transitions
+                    if (child.material.opacity !== undefined) {
+                        const currentOpacity = child.material.opacity;
+                        const targetOpacity = logoAnimationTarget.opacity;
+                        child.material.opacity += (targetOpacity - currentOpacity) * 0.08;
+                    }
+
+                    if (child.material.emissiveIntensity !== undefined) {
+                        const currentEmissive = child.material.emissiveIntensity;
+                        const targetEmissive = logoAnimationTarget.emissiveIntensity * (1 + pulsePhase * 0.6);
+                        child.material.emissiveIntensity += (targetEmissive - currentEmissive) * 0.08;
+                    }
+
+                    // Spectral color shifting
+                    if (child.material.emissive && child.material.emissive.setHSL) {
+                        if (energyLevel > 0.7) {
+                            const spectrum = (time * 0.15) % 1;
+                            child.material.emissive.setHSL(0.25 + spectrum * 0.2, 0.9, 0.4);
+                        } else {
+                            child.material.emissive.setHSL(0.33, 0.8, 0.3);
+                        }
+                    }
+                }
+            });
+
+            // DNA helix-like energy sphere animations
+            if (isSpeaking) {
+                helixRotation += 0.05;
+                energySpheres.forEach((sphere, i) => {
+                    const helixPhase = (time * 1.5 + i * 0.4) % (Math.PI * 2);
+                    const expansion = Math.sin(helixPhase) * 0.3 + 0.7;
+                    const verticalWave = Math.cos(helixPhase + Math.PI) * 2;
+                    
+                    sphere.scale.setScalar(expansion);
+                    sphere.position.y = verticalWave;
+                    sphere.rotation.x += 0.02;
+                    sphere.rotation.y += 0.01;
+                    
+                    const intensity = expansion * energyLevel;
+                    sphere.material.opacity = 0.03 + intensity * 0.1;
+                    
+                    // Prismatic color effect
+                    const hue = (time * 0.1 + i * 0.1) % 1;
+                    sphere.material.color.setHSL(0.2 + hue * 0.3, 1, 0.6);
+                });
+            }
+
+            // Orbital energy orbs with gravitational effect
+            const orbitalSpeed = logoAnimationTarget.orbSpeed || 1.0;
+            helixRotation += 0.01 * orbitalSpeed;
+            
+            energyOrbs.forEach((orb, i) => {
+                const userData = orb.userData;
+                const angle = userData.originalAngle + helixRotation * userData.rotationSpeed;
+                const distance = userData.originalDistance + Math.sin(time * userData.floatSpeed) * 0.5;
+                
+                // Gravitational pull effect
+                const pullStrength = energyLevel * 0.3;
+                const adjustedDistance = distance * (1 - pullStrength);
+                
+                orb.position.x = Math.cos(angle) * adjustedDistance;
+                orb.position.z = Math.sin(angle) * adjustedDistance;
+                orb.position.y = userData.originalDistance * 0.1 * Math.sin(time * userData.floatSpeed + i);
+                
+                // Dynamic orb properties
+                const orbEnergy = energyLevel * orbitalSpeed;
+                orb.material.opacity = 0.4 + orbEnergy * 0.6;
+                orb.scale.setScalar(0.8 + orbEnergy * 0.4);
+                
+                // Aurora-like color trails
+                const trailHue = (angle + time * 0.05) % 1;
+                orb.material.color.setHSL(0.15 + trailHue * 0.4, 1, 0.7);
+            });
+
+            // Particle field with magnetic field simulation
+            const positions = particles.geometry.attributes.position.array;
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const y = positions[i + 1];
+                const z = positions[i + 2];
+                
+                // Magnetic field effect
+                const distance = Math.sqrt(x*x + y*y + z*z);
+                const magneticForce = 1 / (distance + 1) * energyLevel * 0.001;
+                
+                positions[i] += Math.sin(time + i) * 0.002 - x * magneticForce;
+                positions[i + 1] += Math.cos(time + i) * 0.002 - y * magneticForce;
+                positions[i + 2] += Math.sin(time * 0.5 + i) * 0.002 - z * magneticForce;
+                
+                // Boundary wrapping
+                if (distance > 15) {
+                    positions[i] *= 0.1;
+                    positions[i + 1] *= 0.1;
+                    positions[i + 2] *= 0.1;
+                }
+            }
+            particles.geometry.attributes.position.needsUpdate = true;
+
+            // Adaptive lighting with energy response
+            pointLight1.intensity = 1 + pulsePhase * energyLevel;
+            pointLight2.intensity = 0.5 + Math.sin(time * 1.1) * 0.3 * energyLevel;
+            
+            // Color temperature shift based on energy
+            const temperature = energyLevel;
+            pointLight1.color.setHSL(0.15 + temperature * 0.15, 0.8, 0.6);
+
+            renderer.render(scene, camera);
+        }
+
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Load voices when available
+        if ('speechSynthesis' in window) {
+            speechSynthesis.addEventListener('voiceschanged', () => {
+                // Voices loaded
+            });
+        }
+
+        // Start animation immediately
+        animate();
+    </script>
+</body>
+</html>
